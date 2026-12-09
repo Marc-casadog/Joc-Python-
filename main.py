@@ -89,7 +89,7 @@ jugador_y = terra_y - jugador_height
 
 personaje_img = pygame.image.load(str(BASE_DIR / "personaje.png")).convert_alpha()
 personaje_img = pygame.transform.smoothscale(
-    personaje_img,
+    personaje_img, 
     (jugador_width, jugador_height)
 )
 personaje_img_esquerra = pygame.transform.flip(personaje_img, True, False)
@@ -97,11 +97,16 @@ jugador_mira_esquerra = False
 
 jugador_velocidad_y = 0
 jugador_en_superficie = True
+coyote_maximo = 0.12
+coyote_actual = 0.0
+buffer_salto = 0.0
+buffer_salto_maximo = 0.12
 
-gravedad = 1500
-forca_salt = -600
+gravedad_subida = 1050
+gravedad_bajada = 2200
+forca_salt = -700
 velocidad_jugador = 300
-velocidad_bajada = 400
+velocidad_bajada = 850
 
 jugador_rect = pygame.Rect(
     jugador_x,
@@ -110,31 +115,54 @@ jugador_rect = pygame.Rect(
     jugador_height
 )
 
-altura_plataforma_superior = terra_y - 129
-
-obstaculos = [
-    # Tres plataformas ascendentes
-    pygame.Rect(183, terra_y - 60, 203, 27),
-    pygame.Rect(430, terra_y - 95, 203, 27),
-    pygame.Rect(673, altura_plataforma_superior, 197, 27),
-    # Tres blocs alineats amb la plataforma superior
-    pygame.Rect(995, altura_plataforma_superior, 104, 61),
-    pygame.Rect(1186, altura_plataforma_superior, 79, 56),
-    pygame.Rect(1333, altura_plataforma_superior, 87, 56),
+# Grupos de plataformas bajas: x, altura sobre el suelo, anchura y grosor.
+plataformas = [
+    pygame.Rect(x, terra_y - altura, ancho, grosor)
+    for x, altura, ancho, grosor in [
+        # Inicio: grupo compacto.
+        (250, 110, 220, 18), (540, 125, 145, 14), (770, 105, 205, 16),
+        # Pareja larga con una separacion mayor.
+        (1710, 125, 260, 18), (2030, 105, 180, 14),
+        # Tramo con cuatro apoyos de longitudes variadas.
+        (3000, 105, 145, 14), (3180, 130, 210, 18),
+        (3440, 110, 150, 12), (3640, 125, 140, 16),
+        # Dos plataformas largas y separadas.
+        (4300, 125, 270, 18), (4760, 105, 220, 14),
+        # Grupo con una plataforma central ancha.
+        (5620, 110, 150, 12), (5840, 125, 260, 18),
+        (6170, 105, 160, 14),
+        # Salto largo y aterrizaje final.
+        (6920, 125, 260, 18), (7440, 105, 160, 14),
+        (8400, 110, 170, 14), (8640, 125, 130, 12),
+        (8820, 105, 160, 14),
+    ]
 ]
 
-ancho_trampa = 48
-alto_trampa = 48
-huecos_trampa = [
-    (obstaculos[2].right, obstaculos[3].left),
-    (obstaculos[3].right, obstaculos[4].left),
-    (obstaculos[4].right, obstaculos[5].left),
+# Obstaculos bajos apoyados en el suelo: x, ancho y altura.
+obstaculos_suelo = [
+    pygame.Rect(x, terra_y - altura, ancho, altura)
+    for x, ancho, altura in [
+        (1040, 80, 44), (1380, 80, 54),
+        (2450, 90, 50), (2860, 85, 48),
+        (3830, 90, 44), (4140, 85, 58),
+        (5050, 95, 50), (5410, 95, 62),
+        (6360, 95, 48), (6760, 95, 60),
+        (7700, 85, 45), (8070, 85, 55),
+    ]
 ]
+
+# Dos pinchos triangulares por trampa, apoyados en el suelo.
+ancho_trampa = 18
+alto_trampa = 24
 trampas = [
-    pygame.Rect((inicio + fin - ancho_trampa) // 2, terra_y - alto_trampa, ancho_trampa, alto_trampa)
-    for inicio, fin in huecos_trampa
+    pygame.Rect(x + desplazamiento, terra_y - alto_trampa, ancho_trampa, alto_trampa)
+    for x in [
+        1200, 1540, 2630, 3990, 5230, 6570, 7870, 8230,
+    ]
+    for desplazamiento in (0, 26)
 ]
-superficies_solidas = obstaculos + trampas
+
+rectangulos_nivel = obstaculos_suelo + plataformas
 
 # Bucle principal
 running = True
@@ -161,6 +189,15 @@ while running:
                 if pantalla == "nivel1" and jugador_en_superficie:
                     jugador_velocidad_y = forca_salt
                     jugador_en_superficie = False
+                    coyote_actual = 0.0
+                    buffer_salto = 0.0
+                elif pantalla == "nivel1":
+                    buffer_salto = buffer_salto_maximo
+
+        if event.type == pygame.KEYUP:
+            if event.key in (pygame.K_SPACE, pygame.K_w):
+                if jugador_velocidad_y < -220:
+                    jugador_velocidad_y = -220
 
         if event.type == pygame.MOUSEBUTTONDOWN:
 
@@ -177,6 +214,8 @@ while running:
                             jugador_y = terra_y - jugador_height
                             jugador_velocidad_y = 0
                             jugador_en_superficie = True
+                            coyote_actual = coyote_maximo
+                            buffer_salto = 0.0
 
                         elif imagen == ranking_img:
                             pantalla = "ranking"
@@ -196,7 +235,7 @@ while running:
         elif direccion_x > 0:
             jugador_mira_esquerra = False
 
-        # Moviment horitzontal i col·lisió amb els obstacles
+        # Las plataformas se atraviesan por los lados; los bloques del suelo no.
         jugador_x += direccion_x * velocidad_jugador * delta_time
 
         jugador_x = max(
@@ -211,7 +250,7 @@ while running:
             jugador_height
         )
 
-        for obstaculo in superficies_solidas:
+        for obstaculo in obstaculos_suelo:
             if jugador_rect_mundo.colliderect(obstaculo):
                 if direccion_x > 0:
                     jugador_x = obstaculo.left - jugador_width
@@ -222,15 +261,49 @@ while running:
         if teclas[pygame.K_s] and jugador_y + jugador_height < terra_y:
             jugador_velocidad_y = max(jugador_velocidad_y, velocidad_bajada)
 
+        buffer_salto = max(0.0, buffer_salto - delta_time)
+
+        if jugador_en_superficie:
+            coyote_actual = coyote_maximo
+        else:
+            coyote_actual = max(0.0, coyote_actual - delta_time)
+
+        if buffer_salto > 0.0 and coyote_actual > 0.0:
+            jugador_velocidad_y = forca_salt
+            jugador_en_superficie = False
+            coyote_actual = 0.0
+            buffer_salto = 0.0
+
         jugador_y_anterior = jugador_y
         jugador_en_superficie = False
-        jugador_velocidad_y += gravedad * delta_time
+        if jugador_velocidad_y < 0:
+            jugador_velocidad_y += gravedad_subida * delta_time
+        else:
+            jugador_velocidad_y += gravedad_bajada * delta_time
         jugador_y += jugador_velocidad_y * delta_time
 
         jugador_rect_mundo.x = round(jugador_x)
         jugador_rect_mundo.y = round(jugador_y)
 
-        for obstaculo in superficies_solidas:
+        for plataforma in plataformas:
+            solapa_horizontal = (
+                jugador_rect_mundo.right > plataforma.left
+                and jugador_rect_mundo.left < plataforma.right
+            )
+
+            if not solapa_horizontal:
+                continue
+
+            if (
+                jugador_velocidad_y > 0
+                and jugador_y_anterior + jugador_height <= plataforma.top
+                and jugador_y + jugador_height >= plataforma.top
+            ):
+                jugador_y = plataforma.top - jugador_height
+                jugador_velocidad_y = 0
+                jugador_en_superficie = True
+
+        for obstaculo in obstaculos_suelo:
             solapa_horizontal = (
                 jugador_rect_mundo.right > obstaculo.left
                 and jugador_rect_mundo.left < obstaculo.right
@@ -255,10 +328,25 @@ while running:
                 jugador_y = obstaculo.bottom
                 jugador_velocidad_y = 0
 
-        if jugador_y + jugador_height >= terra_y:
+            jugador_rect_mundo.y = round(jugador_y)
+
+        jugador_rect_mundo.y = round(jugador_y)
+        toca_trampa = any(
+            jugador_rect_mundo.colliderect(trampa)
+            for trampa in trampas
+        )
+
+        if not toca_trampa and jugador_y + jugador_height >= terra_y:
             jugador_y = terra_y - jugador_height
             jugador_velocidad_y = 0
             jugador_en_superficie = True
+
+        if toca_trampa or jugador_y > screen_height + 120:
+            jugador_x = 100
+            jugador_y = terra_y - jugador_height
+            jugador_velocidad_y = 0
+            jugador_en_superficie = True
+            camera_x = 0
 
         # Camera que segueix el jugador
         camera_x = jugador_x - screen_width * 0.45
@@ -312,24 +400,30 @@ while running:
         for trampa in trampas:
             rect_trampa = trampa.move(-round(camera_x), 0)
             if screen.get_rect().colliderect(rect_trampa):
-                pygame.draw.polygon(
-                    screen,
-                    (177, 112, 78),
-                    [
-                        (rect_trampa.x + 2, rect_trampa.y + 10),
-                            (rect_trampa.x + 12, rect_trampa.y + 4),
-                            (rect_trampa.centerx, rect_trampa.y + 23),
-                            (rect_trampa.right - 12, rect_trampa.y + 3),
-                            (rect_trampa.right - 2, rect_trampa.y + 8),
-                        (rect_trampa.right - 2, rect_trampa.bottom),
-                        (rect_trampa.x + 2, rect_trampa.bottom),
-                    ]
-                )
+                puntos_pincho = [
+                    (rect_trampa.left, rect_trampa.bottom),
+                    (rect_trampa.centerx, rect_trampa.top),
+                    (rect_trampa.right, rect_trampa.bottom),
+                ]
+                pygame.draw.polygon(screen, (95, 38, 34), puntos_pincho)
+                puntos_interior = [
+                    (rect_trampa.left + 2, rect_trampa.bottom - 1),
+                    (rect_trampa.centerx, rect_trampa.top + 5),
+                    (rect_trampa.right - 2, rect_trampa.bottom - 1),
+                ]
+                pygame.draw.polygon(screen, (226, 111, 58), puntos_interior)
 
-        for obstaculo in obstaculos:
-            rect_obstaculo = obstaculo.move(-round(camera_x), 0)
-            if screen.get_rect().colliderect(rect_obstaculo):
-                pygame.draw.rect(screen, (150, 65, 40), rect_obstaculo)
+        for rectangulo in rectangulos_nivel:
+            rect_nivel = rectangulo.move(-round(camera_x), 0)
+            if screen.get_rect().colliderect(rect_nivel):
+                pygame.draw.rect(screen, (76, 34, 34), rect_nivel)
+                interior = rect_nivel.inflate(-4, -4)
+                pygame.draw.rect(screen, (150, 65, 40), interior)
+                pygame.draw.rect(
+                    screen,
+                    (255, 166, 77),
+                    (interior.left, interior.top, interior.width, 4)
+                )
 
         imagen_personaje = personaje_img_esquerra if jugador_mira_esquerra else personaje_img
         screen.blit(imagen_personaje, jugador_rect)
