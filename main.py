@@ -102,9 +102,9 @@ coyote_actual = 0.0
 buffer_salto = 0.0
 buffer_salto_maximo = 0.12
 
-gravedad_subida = 1050
-gravedad_bajada = 2200
-forca_salt = -700
+gravedad = 1650
+forca_salt = -680
+velocidad_salto_corto = -420
 velocidad_jugador = 300
 velocidad_bajada = 850
 
@@ -122,17 +122,17 @@ plataformas = [
         # Inicio: grupo compacto.
         (250, 110, 220, 18), (540, 125, 145, 14), (770, 105, 205, 16),
         # Pareja larga con una separacion mayor.
-        (1710, 125, 260, 18), (2030, 105, 180, 14),
+        (1710, 100, 260, 14), (2030, 105, 180, 14),
         # Tramo con cuatro apoyos de longitudes variadas.
-        (3000, 105, 145, 14), (3180, 130, 210, 18),
+        (3000, 105, 145, 14), (3180, 100, 210, 14),
         (3440, 110, 150, 12), (3640, 125, 140, 16),
         # Dos plataformas largas y separadas.
-        (4300, 125, 270, 18), (4760, 105, 220, 14),
+        (4300, 100, 270, 14), (4760, 105, 220, 14),
         # Grupo con una plataforma central ancha.
-        (5620, 110, 150, 12), (5840, 125, 260, 18),
+        (5620, 110, 150, 12), (5840, 100, 260, 14),
         (6170, 105, 160, 14),
         # Salto largo y aterrizaje final.
-        (6920, 125, 260, 18), (7440, 105, 160, 14),
+        (6920, 100, 260, 14), (7440, 105, 160, 14),
         (8400, 110, 170, 14), (8640, 125, 130, 12),
         (8820, 105, 160, 14),
     ]
@@ -157,17 +157,69 @@ alto_trampa = 24
 trampas = [
     pygame.Rect(x + desplazamiento, terra_y - alto_trampa, ancho_trampa, alto_trampa)
     for x in [
-        1200, 1540, 2630, 3990, 5230, 6570, 7870, 8230,
+        700, 980, 1180, 1325, 1490, 1640, 1790, 1980, 2220, 2370,
+        2630, 2780, 3150, 3600, 3770, 3940, 4090, 4250, 4640, 5000,
+        5190, 5340, 5550, 5780, 6110, 6460, 6610, 6860, 7010, 7200,
+        7350, 7630, 7810, 7960, 8170, 8320, 8470, 8620, 8780,
     ]
     for desplazamiento in (0, 26)
 ]
 
-rectangulos_nivel = obstaculos_suelo + plataformas
+# Techos flotantes con pinchos invertidos debajo.
+techos = [
+    pygame.Rect(x, y, ancho, grosor)
+    for x, y, ancho, grosor in [
+        (1710, 255, 260, 16),
+        (3195, 245, 180, 16),
+        (4300, 235, 270, 16),
+        (5840, 260, 260, 16),
+        (6920, 245, 260, 16),
+    ]
+]
+ancho_pincho_invertido = 18
+alto_pincho_invertido = 20
+trampas_superiores = [
+    pygame.Rect(
+        techo.left + desplazamiento,
+        techo.bottom,
+        ancho_pincho_invertido,
+        alto_pincho_invertido
+    )
+    for techo in techos
+    for desplazamiento in (18, techo.width - ancho_pincho_invertido)
+]
+
+rectangulos_nivel = obstaculos_suelo + plataformas + techos
 
 # Bucle principal
 running = True
 
 clock = pygame.time.Clock()
+
+botones_muerte = [
+    ("REINICIAR NIVEL", pygame.Rect(230, 320, 340, 64), "reiniciar"),
+    ("VOLVER AL MENÚ", pygame.Rect(230, 410, 340, 64), "menu"),
+]
+
+fondo_oscuro = pygame.Surface((screen_width, screen_height), pygame.SRCALPHA)
+fondo_oscuro.fill((15, 8, 20, 190))
+
+
+def iniciar_nivel():
+    global pantalla, jugador_x, jugador_y, jugador_velocidad_y
+    global jugador_en_superficie, coyote_actual, buffer_salto
+    global camera_x, jugador_mira_esquerra
+
+    pantalla = "nivel1"
+    jugador_x = 100
+    jugador_y = terra_y - jugador_height
+    jugador_velocidad_y = 0
+    jugador_en_superficie = True
+    coyote_actual = coyote_maximo
+    buffer_salto = 0.0
+    camera_x = 0
+    jugador_mira_esquerra = False
+
 
 while running:
 
@@ -196,32 +248,37 @@ while running:
 
         if event.type == pygame.KEYUP:
             if event.key in (pygame.K_SPACE, pygame.K_w):
-                if jugador_velocidad_y < -220:
-                    jugador_velocidad_y = -220
+                if jugador_velocidad_y < velocidad_salto_corto:
+                    jugador_velocidad_y = velocidad_salto_corto
 
         if event.type == pygame.MOUSEBUTTONDOWN:
 
             if event.button == 1:
 
-                for index, (imagen, y) in enumerate(botons):
+                if pantalla == "menu":
+                    for index, (imagen, y) in enumerate(botons):
 
-                    boto = obtenir_rect_boto(imagen, y, boton_escalas[index])
+                        boto = obtenir_rect_boto(imagen, y, boton_escalas[index])
 
-                    if boto.collidepoint(event.pos):
+                        if boto.collidepoint(event.pos):
 
-                        if imagen == play_img:
-                            pantalla = "nivel1"
-                            jugador_y = terra_y - jugador_height
-                            jugador_velocidad_y = 0
-                            jugador_en_superficie = True
-                            coyote_actual = coyote_maximo
-                            buffer_salto = 0.0
+                            if imagen == play_img:
+                                iniciar_nivel()
 
-                        elif imagen == ranking_img:
-                            pantalla = "ranking"
+                            elif imagen == ranking_img:
+                                pantalla = "ranking"
 
-                        elif imagen == exit_img:
-                            running = False
+                            elif imagen == exit_img:
+                                running = False
+
+                elif pantalla == "muerte":
+                    for _, boton, accion in botones_muerte:
+                        if boton.collidepoint(event.pos):
+                            if accion == "reiniciar":
+                                iniciar_nivel()
+                            else:
+                                pantalla = "menu"
+                            break
 
 
     if pantalla == "nivel1":
@@ -276,10 +333,7 @@ while running:
 
         jugador_y_anterior = jugador_y
         jugador_en_superficie = False
-        if jugador_velocidad_y < 0:
-            jugador_velocidad_y += gravedad_subida * delta_time
-        else:
-            jugador_velocidad_y += gravedad_bajada * delta_time
+        jugador_velocidad_y += gravedad * delta_time
         jugador_y += jugador_velocidad_y * delta_time
 
         jugador_rect_mundo.x = round(jugador_x)
@@ -320,20 +374,12 @@ while running:
                 jugador_y = obstaculo.top - jugador_height
                 jugador_velocidad_y = 0
                 jugador_en_superficie = True
-            elif (
-                jugador_velocidad_y < 0
-                and jugador_y_anterior >= obstaculo.bottom
-                and jugador_y <= obstaculo.bottom
-            ):
-                jugador_y = obstaculo.bottom
-                jugador_velocidad_y = 0
-
             jugador_rect_mundo.y = round(jugador_y)
 
         jugador_rect_mundo.y = round(jugador_y)
         toca_trampa = any(
             jugador_rect_mundo.colliderect(trampa)
-            for trampa in trampas
+            for trampa in trampas + trampas_superiores
         )
 
         if not toca_trampa and jugador_y + jugador_height >= terra_y:
@@ -342,11 +388,10 @@ while running:
             jugador_en_superficie = True
 
         if toca_trampa or jugador_y > screen_height + 120:
-            jugador_x = 100
-            jugador_y = terra_y - jugador_height
+            pantalla = "muerte"
             jugador_velocidad_y = 0
-            jugador_en_superficie = True
-            camera_x = 0
+            coyote_actual = 0.0
+            buffer_salto = 0.0
 
         # Camera que segueix el jugador
         camera_x = jugador_x - screen_width * 0.45
@@ -425,6 +470,22 @@ while running:
                     (interior.left, interior.top, interior.width, 4)
                 )
 
+        for trampa_superior in trampas_superiores:
+            rect_pincho = trampa_superior.move(-round(camera_x), 0)
+            if screen.get_rect().colliderect(rect_pincho):
+                puntos_pincho = [
+                    (rect_pincho.left, rect_pincho.top),
+                    (rect_pincho.right, rect_pincho.top),
+                    (rect_pincho.centerx, rect_pincho.bottom),
+                ]
+                pygame.draw.polygon(screen, (95, 38, 34), puntos_pincho)
+                puntos_interior = [
+                    (rect_pincho.left + 2, rect_pincho.top + 1),
+                    (rect_pincho.right - 2, rect_pincho.top + 1),
+                    (rect_pincho.centerx, rect_pincho.bottom - 4),
+                ]
+                pygame.draw.polygon(screen, (226, 111, 58), puntos_interior)
+
         imagen_personaje = personaje_img_esquerra if jugador_mira_esquerra else personaje_img
         screen.blit(imagen_personaje, jugador_rect)
 
@@ -434,6 +495,37 @@ while running:
         texto = font.render("NIVEL 1", True, (255, 255, 255))
 
         screen.blit(texto, (20, 20))
+
+    elif pantalla == "muerte":
+        posicio_fons = 0
+        while posicio_fons < screen_width:
+            screen.blit(fondo_juego, (posicio_fons, 0))
+            posicio_fons += fondo_juego.get_width()
+
+        screen.blit(fondo_oscuro, (0, 0))
+
+        panel_muerte = pygame.Rect(120, 100, 560, 410)
+        pygame.draw.rect(screen, (43, 25, 32), panel_muerte)
+        pygame.draw.rect(screen, (219, 94, 53), panel_muerte, 4)
+
+        font_titulo_muerte = pygame.font.Font(None, 76)
+        texto_muerte = font_titulo_muerte.render(
+            "HAS MUERTO",
+            True,
+            (255, 224, 205)
+        )
+        screen.blit(texto_muerte, texto_muerte.get_rect(center=(400, 205)))
+
+        font_boton_muerte = pygame.font.Font(None, 34)
+        posicion_mouse = pygame.mouse.get_pos()
+        for texto, boton, _ in botones_muerte:
+            esta_encima = boton.collidepoint(posicion_mouse)
+            color_boton = (174, 58, 39) if esta_encima else (112, 43, 37)
+            pygame.draw.rect(screen, (25, 15, 22), boton.move(0, 5))
+            pygame.draw.rect(screen, color_boton, boton)
+            pygame.draw.rect(screen, (255, 166, 77), boton, 3)
+            etiqueta = font_boton_muerte.render(texto, True, (255, 239, 220))
+            screen.blit(etiqueta, etiqueta.get_rect(center=boton.center))
 
     elif pantalla == "ranking":
         screen.fill((20, 100, 50))
