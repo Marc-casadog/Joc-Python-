@@ -71,6 +71,36 @@ def obtenir_rect_boto(imagen, y, escala=1.0):
     return boto
 
 
+def dibuixar_barra_progreso():
+    inicio = 100
+    meta = longitud_nivel - jugador_width
+    progreso = (jugador_x - inicio) / (meta - inicio)
+    progreso = max(0.0, min(1.0, progreso))
+
+    barra_rect = pygame.Rect(245, 22, 310, 14)
+    pygame.draw.rect(screen, (43, 25, 32), barra_rect, border_radius=7)
+    pygame.draw.rect(screen, (255, 224, 205), barra_rect, 2, border_radius=7)
+
+    progreso_width = round(barra_rect.width * progreso)
+    if progreso_width > 0:
+        progreso_rect = pygame.Rect(
+            barra_rect.left,
+            barra_rect.top,
+            progreso_width,
+            barra_rect.height
+        )
+        pygame.draw.rect(screen, (226, 111, 58), progreso_rect, border_radius=7)
+
+    circulo_x = round(barra_rect.left + barra_rect.width * progreso)
+    circulo_y = barra_rect.centery
+    pygame.draw.circle(screen, (43, 25, 32), (circulo_x, circulo_y), 10)
+    pygame.draw.circle(screen, (255, 166, 77), (circulo_x, circulo_y), 7)
+
+    font_barra = pygame.font.Font(None, 26)
+    texto_meta = font_barra.render("META", True, (255, 255, 255))
+    screen.blit(texto_meta, (barra_rect.right + 10, barra_rect.top - 5))
+
+
 pantalla = "menu"
 
 # Mida del nivell
@@ -495,6 +525,7 @@ while running:
         texto = font.render("NIVEL 1", True, (255, 255, 255))
 
         screen.blit(texto, (20, 20))
+        dibuixar_barra_progreso()
 
     elif pantalla == "muerte":
         posicio_fons = 0
