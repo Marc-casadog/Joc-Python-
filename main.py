@@ -1,5 +1,6 @@
 import pygame
 import json
+import math
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -72,6 +73,10 @@ def obtenir_rect_boto(imagen, y, escala=1.0):
     return boto
 
 
+# # Boton del menu para borrar el progreso y volver al Nivel 1.
+boton_reiniciar_niveles = pygame.Rect(595, 315, 180, 78)
+
+
 def dibuixar_barra_progreso():
     inicio = 100
     meta = longitud_nivel - jugador_width
@@ -103,6 +108,12 @@ def dibuixar_barra_progreso():
 
 
 pantalla = "menu"
+reinicio_pendiente = False
+
+# # Boton de reinicio y botones para confirmar o cancelar el reinicio dentro del nivel.
+boton_reiniciar_nivel = pygame.Rect(155, 20, 34, 34)
+boton_confirmar_reinicio = pygame.Rect(245, 325, 145, 52)
+boton_cancelar_reinicio = pygame.Rect(410, 325, 145, 52)
 
 # Mida del nivell
 longitud_nivel = 9000
@@ -137,6 +148,14 @@ def guardar_progreso(nivel_guardado=None):
             json.dump(datos, archivo, ensure_ascii=False, indent=2)
     except OSError:
         pass
+
+
+# # Restablecer el progreso guardado para que la partida empiece de nuevo en el Nivel 1.
+def reiniciar_progreso():
+    global nivel_actual
+    nivel_actual = 1
+    guardar_progreso()
+
 
 # Posicio de la camera
 camera_x = 0
@@ -423,16 +442,19 @@ while running:
         if event.type == pygame.KEYDOWN:
 
             if event.key == pygame.K_ESCAPE:
-                pantalla = "menu"
+                if reinicio_pendiente:
+                    reinicio_pendiente = False
+                else:
+                    pantalla = "menu"
 
             if event.key in (pygame.K_SPACE, pygame.K_w):
 
-                if pantalla == "nivel" and jugador_en_superficie:
+                if pantalla == "nivel" and not reinicio_pendiente and jugador_en_superficie:
                     jugador_velocidad_y = forca_salt
                     jugador_en_superficie = False
                     coyote_actual = 0.0
                     buffer_salto = 0.0
-                elif pantalla == "nivel":
+                elif pantalla == "nivel" and not reinicio_pendiente:
                     buffer_salto = buffer_salto_maximo
 
         if event.type == pygame.KEYUP:
@@ -460,6 +482,10 @@ while running:
                             elif imagen == exit_img:
                                 running = False
 
+                    # # Reiniciar niveles desde el boton situado a la derecha del menu.
+                    if boton_reiniciar_niveles.collidepoint(event.pos):
+                        reiniciar_progreso()
+
                 elif pantalla == "muerte":
                     for _, boton, accion in botones_muerte:
                         if boton.collidepoint(event.pos):
@@ -476,9 +502,18 @@ while running:
                             else:
                                 pantalla = "menu"
                             break
+                elif pantalla == "nivel":
+                    if reinicio_pendiente:
+                        if boton_confirmar_reinicio.collidepoint(event.pos):
+                            reinicio_pendiente = False
+                            iniciar_nivel()
+                        elif boton_cancelar_reinicio.collidepoint(event.pos):
+                            reinicio_pendiente = False
+                    elif boton_reiniciar_nivel.collidepoint(event.pos):
+                        reinicio_pendiente = True
 
 
-    if pantalla == "nivel":
+    if pantalla == "nivel" and not reinicio_pendiente:
         teclas = pygame.key.get_pressed()
         direccion_x = int(teclas[pygame.K_d] or teclas[pygame.K_RIGHT]) - int(
             teclas[pygame.K_a] or teclas[pygame.K_LEFT]
@@ -632,6 +667,34 @@ while running:
 
             screen.blit(imagen_escala, boto)
 
+        # # Dibujar el boton derecho para reiniciar el progreso de niveles.
+        boton_hover = boton_reiniciar_niveles.collidepoint(pygame.mouse.get_pos())
+        color_boton_reinicio = (174, 58, 39) if boton_hover else (112, 43, 37)
+        pygame.draw.rect(
+            screen,
+            (25, 15, 22),
+            boton_reiniciar_niveles.move(0, 5),
+            border_radius=10
+        )
+        pygame.draw.rect(
+            screen,
+            color_boton_reinicio,
+            boton_reiniciar_niveles,
+            border_radius=10
+        )
+        pygame.draw.rect(
+            screen,
+            (255, 166, 77),
+            boton_reiniciar_niveles,
+            3,
+            border_radius=10
+        )
+        font_reinicio = pygame.font.Font(None, 27)
+        texto_reinicio = font_reinicio.render("REINICIAR", True, (255, 239, 220))
+        texto_niveles = font_reinicio.render("NIVELES", True, (255, 239, 220))
+        screen.blit(texto_reinicio, texto_reinicio.get_rect(center=(boton_reiniciar_niveles.centerx, 340)))
+        screen.blit(texto_niveles, texto_niveles.get_rect(center=(boton_reiniciar_niveles.centerx, 365)))
+
     elif pantalla == "nivel":
         # Dibuixar el fons en moviment
         desplacament_fons = camera_x % fondo_juego.get_width()
@@ -718,6 +781,58 @@ while running:
 
         screen.blit(texto, (20, 20))
         dibuixar_barra_progreso()
+
+        # # Icono de reinicio situado junto al nombre del nivel.
+        color_icono = (255, 215, 70) if boton_reiniciar_nivel.collidepoint(pygame.mouse.get_pos()) else (255, 255, 255)
+        pygame.draw.rect(screen, (43, 25, 32), boton_reiniciar_nivel, border_radius=7)
+        pygame.draw.rect(screen, color_icono, boton_reiniciar_nivel, 2, border_radius=7)
+        pygame.draw.arc(
+            screen,
+            color_icono,
+            (boton_reiniciar_nivel.left + 8, boton_reiniciar_nivel.top + 8, 18, 18),
+            math.radians(35),
+            math.radians(325),
+            3
+        )
+        pygame.draw.polygon(
+            screen,
+            color_icono,
+            [
+                (boton_reiniciar_nivel.right - 8, boton_reiniciar_nivel.top + 8),
+                (boton_reiniciar_nivel.right - 7, boton_reiniciar_nivel.top + 17),
+                (boton_reiniciar_nivel.right - 16, boton_reiniciar_nivel.top + 13),
+            ]
+        )
+
+        # # Confirmacion modal para evitar reiniciar el nivel por accidente.
+        if reinicio_pendiente:
+            screen.blit(fondo_oscuro, (0, 0))
+            panel_confirmacion = pygame.Rect(190, 185, 420, 230)
+            pygame.draw.rect(screen, (43, 25, 32), panel_confirmacion)
+            pygame.draw.rect(screen, (255, 166, 77), panel_confirmacion, 4)
+
+            font_confirmacion = pygame.font.Font(None, 38)
+            texto_confirmacion = font_confirmacion.render(
+                "¿Seguro que quieres reiniciar?",
+                True,
+                (255, 239, 220)
+            )
+            screen.blit(
+                texto_confirmacion,
+                texto_confirmacion.get_rect(center=(400, 255))
+            )
+
+            font_accion = pygame.font.Font(None, 34)
+            for etiqueta, boton, color in [
+                ("SI", boton_confirmar_reinicio, (174, 58, 39)),
+                ("CANCELAR", boton_cancelar_reinicio, (85, 67, 55)),
+            ]:
+                esta_encima = boton.collidepoint(pygame.mouse.get_pos())
+                color_boton = (218, 82, 49) if esta_encima and etiqueta == "SI" else color
+                pygame.draw.rect(screen, color_boton, boton, border_radius=8)
+                pygame.draw.rect(screen, (255, 166, 77), boton, 2, border_radius=8)
+                texto_accion = font_accion.render(etiqueta, True, (255, 239, 220))
+                screen.blit(texto_accion, texto_accion.get_rect(center=boton.center))
 
     elif pantalla == "muerte":
         posicio_fons = 0
