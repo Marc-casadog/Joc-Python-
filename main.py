@@ -253,6 +253,111 @@ trampas_superiores = [
 
 rectangulos_nivel = obstaculos_suelo + plataformas + techos
 
+# # Copia original de todas las piezas del Nivel 1 para poder volver a cargarlo.
+plataformas_nivel1 = plataformas.copy()
+obstaculos_nivel1 = obstaculos_suelo.copy()
+trampas_nivel1 = trampas.copy()
+techos_nivel1 = techos.copy()
+trampas_superiores_nivel1 = trampas_superiores.copy()
+
+# # Configuracion alternativa del Nivel 2 con piezas nuevas y distribucion diferente.
+plataformas_nivel2 = [
+    pygame.Rect(x, terra_y - altura, ancho, grosor)
+    for x, altura, ancho, grosor in [
+        # # Alturas similares a las del Nivel 1: todas alcanzables con un salto normal.
+        (320, 95, 150, 14), (520, 110, 180, 14), (760, 125, 125, 12),
+        (1050, 105, 210, 16), (1480, 100, 120, 12), (1710, 125, 190, 14),
+        (2100, 110, 145, 14), (2420, 120, 260, 16),
+        (2920, 100, 160, 14), (3180, 115, 220, 14), (3550, 125, 150, 12),
+        (3890, 105, 170, 14), (4260, 100, 260, 16), (4660, 125, 140, 14),
+        (4960, 110, 210, 14), (5300, 120, 170, 12),
+        (5660, 95, 250, 16), (6080, 115, 180, 14), (6420, 125, 260, 16),
+        (6810, 105, 150, 12), (7160, 120, 220, 14), (7560, 100, 180, 16),
+        (7920, 125, 150, 14), (8240, 110, 240, 14), (8660, 120, 160, 14),
+    ]
+]
+
+obstaculos_nivel2 = [
+    pygame.Rect(x, terra_y - altura, ancho, altura)
+    for x, ancho, altura in [
+        # # Obstaculos bajos con la misma altura segura aproximada del Nivel 1.
+        (920, 100, 50), (1320, 70, 42), (1980, 110, 58),
+        (2710, 95, 52), (3460, 110, 60), (4110, 85, 48),
+        (4550, 120, 62), (5180, 90, 52), (5940, 105, 58),
+        (6700, 95, 58), (7440, 115, 60), (8140, 80, 46),
+        (8540, 100, 62),
+    ]
+]
+
+trampas_nivel2 = [
+    pygame.Rect(x + desplazamiento, terra_y - alto_trampa, ancho_trampa, alto_trampa)
+    for x in [
+        650, 1020, 1580, 1840, 2240, 2520, 2830, 3080, 3680, 4020,
+        4380, 4740, 5080, 5480, 5780, 6200, 6540, 6920, 7280, 7800,
+        8050, 8380, 8520, 8780,
+    ]
+    for desplazamiento in (0, 26)
+]
+
+techos_nivel2 = [
+    pygame.Rect(x, y, ancho, grosor)
+    for x, y, ancho, grosor in [
+        # # Techos altos, igual que el Nivel 1, para no bloquear el salto.
+        (520, 255, 180, 16), (1050, 245, 210, 16),
+        (2420, 255, 260, 16), (3180, 245, 220, 16),
+        (4260, 255, 260, 16), (5300, 245, 170, 16),
+        (6420, 255, 260, 16), (7160, 245, 220, 16),
+        (8240, 255, 240, 16),
+    ]
+]
+
+trampas_superiores_nivel2 = [
+    pygame.Rect(
+        techo.left + desplazamiento,
+        techo.bottom,
+        ancho_pincho_invertido,
+        alto_pincho_invertido
+    )
+    for techo in techos_nivel2
+    for desplazamiento in (18, techo.width - ancho_pincho_invertido)
+]
+
+
+# # Cambiar todas las piezas, trampas y la corona segun el nivel seleccionado.
+def configurar_nivel():
+    global plataformas, obstaculos_suelo, trampas, techos
+    global trampas_superiores, rectangulos_nivel, corona_rect
+
+    if nivel_actual == 1:
+        plataformas = plataformas_nivel1
+        obstaculos_suelo = obstaculos_nivel1
+        trampas = trampas_nivel1
+        techos = techos_nivel1
+        trampas_superiores = trampas_superiores_nivel1
+        rectangulos_nivel = obstaculos_suelo + plataformas + techos
+        ultima_plataforma = plataformas[-1]
+        corona_rect = pygame.Rect(
+            ultima_plataforma.centerx - 32,
+            ultima_plataforma.top - 72,
+            64,
+            72
+        )
+    elif nivel_actual == 2:
+        plataformas = plataformas_nivel2
+        obstaculos_suelo = obstaculos_nivel2
+        trampas = trampas_nivel2
+        techos = techos_nivel2
+        trampas_superiores = trampas_superiores_nivel2
+        rectangulos_nivel = obstaculos_suelo + plataformas + techos
+
+        ultima_plataforma = plataformas[-1]
+        corona_rect = pygame.Rect(
+            ultima_plataforma.centerx - 32,
+            ultima_plataforma.top - 72,
+            64,
+            72
+        )
+
 # Bucle principal
 running = True
 
@@ -289,6 +394,7 @@ def iniciar_nivel(numero=None):
 
     if numero is not None:
         nivel_actual = numero
+    configurar_nivel()
     pantalla = "nivel"
     jugador_x = 100
     jugador_y = terra_y - jugador_height
