@@ -1,4 +1,5 @@
 import pygame
+import json
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -105,6 +106,37 @@ pantalla = "menu"
 
 # Mida del nivell
 longitud_nivel = 9000
+nivel_actual = 1
+
+# # Ruta del guardado automatico y progreso desbloqueado.
+SAVE_FILE = BASE_DIR / "savegame.json"
+
+
+# # Cargar el progreso guardado al iniciar el juego.
+def cargar_progreso():
+    global nivel_actual
+    try:
+        with open(SAVE_FILE, "r", encoding="utf-8") as archivo:
+            datos = json.load(archivo)
+        nivel_actual = max(1, int(datos.get("nivel_actual", 1)))
+    except (FileNotFoundError, json.JSONDecodeError, OSError, ValueError, TypeError):
+        nivel_actual = 1
+
+
+# # Guardar automaticamente el nivel desbloqueado.
+def guardar_progreso(nivel_guardado=None):
+    global nivel_actual
+    if nivel_guardado is None:
+        nivel_guardado = nivel_actual
+    datos = {
+        "nivel_actual": max(nivel_actual, nivel_guardado),
+        "siguiente_nivel": max(nivel_actual, nivel_guardado) + 1,
+    }
+    try:
+        with open(SAVE_FILE, "w", encoding="utf-8") as archivo:
+            json.dump(datos, archivo, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
 
 # Posicio de la camera
 camera_x = 0
@@ -231,16 +263,33 @@ botones_muerte = [
     ("VOLVER AL MENÚ", pygame.Rect(230, 410, 340, 64), "menu"),
 ]
 
+# # Botones de la pantalla de victoria.
+botones_victoria = [
+    ("SIGUIENTE NIVEL", pygame.Rect(230, 365, 340, 64), "siguiente"),
+    ("VOLVER AL MENÚ", pygame.Rect(230, 445, 340, 64), "menu"),
+]
+
+# # Corona colocada encima del ultimo rectangulo de plataforma del nivel.
+ultima_plataforma = plataformas[-1]
+corona_rect = pygame.Rect(
+    ultima_plataforma.centerx - 32,
+    ultima_plataforma.top - 72,
+    64,
+    72
+)
+
 fondo_oscuro = pygame.Surface((screen_width, screen_height), pygame.SRCALPHA)
 fondo_oscuro.fill((15, 8, 20, 190))
 
 
-def iniciar_nivel():
+def iniciar_nivel(numero=None):
     global pantalla, jugador_x, jugador_y, jugador_velocidad_y
     global jugador_en_superficie, coyote_actual, buffer_salto
-    global camera_x, jugador_mira_esquerra
+    global camera_x, jugador_mira_esquerra, nivel_actual
 
-    pantalla = "nivel1"
+    if numero is not None:
+        nivel_actual = numero
+    pantalla = "nivel"
     jugador_x = 100
     jugador_y = terra_y - jugador_height
     jugador_velocidad_y = 0
@@ -249,6 +298,10 @@ def iniciar_nivel():
     buffer_salto = 0.0
     camera_x = 0
     jugador_mira_esquerra = False
+    guardar_progreso()
+
+
+cargar_progreso()
 
 
 while running:
@@ -268,12 +321,12 @@ while running:
 
             if event.key in (pygame.K_SPACE, pygame.K_w):
 
-                if pantalla == "nivel1" and jugador_en_superficie:
+                if pantalla == "nivel" and jugador_en_superficie:
                     jugador_velocidad_y = forca_salt
                     jugador_en_superficie = False
                     coyote_actual = 0.0
                     buffer_salto = 0.0
-                elif pantalla == "nivel1":
+                elif pantalla == "nivel":
                     buffer_salto = buffer_salto_maximo
 
         if event.type == pygame.KEYUP:
@@ -309,9 +362,17 @@ while running:
                             else:
                                 pantalla = "menu"
                             break
+                elif pantalla == "victoria":
+                    for _, boton, accion in botones_victoria:
+                        if boton.collidepoint(event.pos):
+                            if accion == "siguiente":
+                                iniciar_nivel(nivel_actual + 1)
+                            else:
+                                pantalla = "menu"
+                            break
 
 
-    if pantalla == "nivel1":
+    if pantalla == "nivel":
         teclas = pygame.key.get_pressed()
         direccion_x = int(teclas[pygame.K_d] or teclas[pygame.K_RIGHT]) - int(
             teclas[pygame.K_a] or teclas[pygame.K_LEFT]
@@ -423,6 +484,14 @@ while running:
             coyote_actual = 0.0
             buffer_salto = 0.0
 
+        # # Al tocar la corona, abrir la pantalla de victoria y desbloquear el siguiente nivel.
+        if jugador_rect_mundo.colliderect(corona_rect):
+            pantalla = "victoria"
+            jugador_velocidad_y = 0
+            coyote_actual = 0.0
+            buffer_salto = 0.0
+            guardar_progreso(nivel_actual + 1)
+
         # Camera que segueix el jugador
         camera_x = jugador_x - screen_width * 0.45
 
@@ -457,7 +526,7 @@ while running:
 
             screen.blit(imagen_escala, boto)
 
-    elif pantalla == "nivel1":
+    elif pantalla == "nivel":
         # Dibuixar el fons en moviment
         desplacament_fons = camera_x % fondo_juego.get_width()
 
@@ -519,10 +588,27 @@ while running:
         imagen_personaje = personaje_img_esquerra if jugador_mira_esquerra else personaje_img
         screen.blit(imagen_personaje, jugador_rect)
 
+        # # Corona de meta dibujada al final del nivel.
+        corona_pantalla = corona_rect.move(-round(camera_x), 0)
+        if screen.get_rect().colliderect(corona_pantalla):
+            pygame.draw.circle(screen, (255, 215, 70), (corona_pantalla.left + 12, corona_pantalla.top + 46), 8)
+            pygame.draw.circle(screen, (255, 215, 70), (corona_pantalla.centerx, corona_pantalla.top + 46), 8)
+            pygame.draw.circle(screen, (255, 215, 70), (corona_pantalla.right - 12, corona_pantalla.top + 46), 8)
+            puntos_corona = [
+                (corona_pantalla.left + 5, corona_pantalla.top + 52),
+                (corona_pantalla.left + 9, corona_pantalla.top + 12),
+                (corona_pantalla.left + 22, corona_pantalla.top + 30),
+                (corona_pantalla.centerx, corona_pantalla.top + 8),
+                (corona_pantalla.right - 22, corona_pantalla.top + 30),
+                (corona_pantalla.right - 9, corona_pantalla.top + 12),
+                (corona_pantalla.right - 5, corona_pantalla.top + 52),
+            ]
+            pygame.draw.polygon(screen, (255, 215, 70), puntos_corona)
+
         # Text del nivell
         font = pygame.font.Font(None, 40)
 
-        texto = font.render("NIVEL 1", True, (255, 255, 255))
+        texto = font.render(f"NIVEL {nivel_actual}", True, (255, 255, 255))
 
         screen.blit(texto, (20, 20))
         dibuixar_barra_progreso()
@@ -556,6 +642,55 @@ while running:
             pygame.draw.rect(screen, color_boton, boton)
             pygame.draw.rect(screen, (255, 166, 77), boton, 3)
             etiqueta = font_boton_muerte.render(texto, True, (255, 239, 220))
+            screen.blit(etiqueta, etiqueta.get_rect(center=boton.center))
+
+    elif pantalla == "victoria":
+        # # Fondo oscuro sobre el nivel completado.
+        posicio_fons = 0
+        while posicio_fons < screen_width:
+            screen.blit(fondo_juego, (posicio_fons, 0))
+            posicio_fons += fondo_juego.get_width()
+
+        screen.blit(fondo_oscuro, (0, 0))
+
+        # # Panel central de la victoria.
+        panel_victoria = pygame.Rect(120, 70, 560, 460)
+        pygame.draw.rect(screen, (43, 25, 32), panel_victoria)
+        pygame.draw.rect(screen, (255, 215, 70), panel_victoria, 4)
+
+        # # Simbolo de corona amarillo encima del texto.
+        corona_x = 400
+        corona_y = 120
+        puntos_corona = [
+            (corona_x - 58, corona_y + 40),
+            (corona_x - 48, corona_y - 18),
+            (corona_x - 18, corona_y + 18),
+            (corona_x, corona_y - 34),
+            (corona_x + 18, corona_y + 18),
+            (corona_x + 48, corona_y - 18),
+            (corona_x + 58, corona_y + 40),
+        ]
+        pygame.draw.polygon(screen, (255, 215, 70), puntos_corona)
+        pygame.draw.rect(screen, (255, 215, 70), (corona_x - 58, corona_y + 38, 116, 16))
+        pygame.draw.circle(screen, (255, 215, 70), (corona_x - 58, corona_y - 18), 8)
+        pygame.draw.circle(screen, (255, 215, 70), (corona_x, corona_y - 34), 8)
+        pygame.draw.circle(screen, (255, 215, 70), (corona_x + 58, corona_y - 18), 8)
+
+        # # Texto amarillo de victoria.
+        font_victoria = pygame.font.Font(None, 82)
+        texto_victoria = font_victoria.render("VICTORIA", True, (255, 215, 70))
+        screen.blit(texto_victoria, texto_victoria.get_rect(center=(400, 225)))
+
+        # # Botones para continuar o volver al menu principal.
+        font_boton_victoria = pygame.font.Font(None, 34)
+        posicion_mouse = pygame.mouse.get_pos()
+        for texto, boton, _ in botones_victoria:
+            esta_encima = boton.collidepoint(posicion_mouse)
+            color_boton = (174, 58, 39) if esta_encima else (112, 43, 37)
+            pygame.draw.rect(screen, (25, 15, 22), boton.move(0, 5))
+            pygame.draw.rect(screen, color_boton, boton)
+            pygame.draw.rect(screen, (255, 215, 70), boton, 3)
+            etiqueta = font_boton_victoria.render(texto, True, (255, 239, 220))
             screen.blit(etiqueta, etiqueta.get_rect(center=boton.center))
 
     elif pantalla == "ranking":
