@@ -73,8 +73,8 @@ def obtenir_rect_boto(imagen, y, escala=1.0):
     return boto
 
 
-# # Boton del menu para borrar el progreso y volver al Nivel 1.
-boton_reiniciar_niveles = pygame.Rect(595, 315, 180, 78)
+# # Boton pequeno en la esquina inferior derecha para reiniciar el progreso.
+boton_reiniciar_niveles = pygame.Rect(670, 545, 118, 43)
 
 
 def dibuixar_barra_progreso():
@@ -689,11 +689,17 @@ while running:
             3,
             border_radius=10
         )
-        font_reinicio = pygame.font.Font(None, 27)
+        font_reinicio = pygame.font.Font(None, 18)
         texto_reinicio = font_reinicio.render("REINICIAR", True, (255, 239, 220))
         texto_niveles = font_reinicio.render("NIVELES", True, (255, 239, 220))
-        screen.blit(texto_reinicio, texto_reinicio.get_rect(center=(boton_reiniciar_niveles.centerx, 340)))
-        screen.blit(texto_niveles, texto_niveles.get_rect(center=(boton_reiniciar_niveles.centerx, 365)))
+        screen.blit(
+            texto_reinicio,
+            texto_reinicio.get_rect(center=(boton_reiniciar_niveles.centerx, 557))
+        )
+        screen.blit(
+            texto_niveles,
+            texto_niveles.get_rect(center=(boton_reiniciar_niveles.centerx, 576))
+        )
 
     elif pantalla == "nivel":
         # Dibuixar el fons en moviment
